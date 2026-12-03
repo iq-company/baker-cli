@@ -22,6 +22,7 @@ A small, pragmatic Python CLI that controls your Docker build cascades **uniform
   * [Bundles](#bundles)
   * [Interpolation & Expressions](#interpolation--expressions)
   * [Env Files (`env_files` / `--env-file`)](#env-files-env_files----env-file)
+  * [Build Cache (`cache_from` / `cache_to`)](#build-cache-cache_from--cache_to)
   * [Tag Expressions (Functions)](#tag-expressions-functions)
   * [Build-Args & Hashing](#build-args--hashing)
 * [CLI](#cli)
@@ -208,6 +209,39 @@ Rules:
   explicitly referenced via a `build_args` entry (so no accidental secret leaks).
 * **Format:** `KEY=VALUE` lines, optional leading `export `, `#` comments and
   blank lines ignored, surrounding quotes stripped. No in-file interpolation.
+
+### Build Cache (`cache_from` / `cache_to`)
+
+The `cache_from` and `cache_to` lists of a target become the `cache-from` and
+`cache-to` attributes of the bake target. A build on a new machine can then
+reuse the layers of earlier builds from a registry.
+
+```yaml
+# build-settings.yml
+targets:
+  release:
+    cache_from:
+      - ${env("IMAGE_CACHE_FROM","")}
+    cache_to:
+      - ${env("IMAGE_CACHE_TO","")}
+```
+
+```bash
+export IMAGE_CACHE_FROM="type=registry,ref=registry.example.com/app/cache:release"
+export IMAGE_CACHE_TO="type=registry,ref=registry.example.com/app/cache:release,mode=max"
+baker build --targets release
+```
+
+Rules:
+
+* **Empty entries:** baker drops empty entries. In the example, an unset
+  variable therefore removes the matching cache attribute.
+* **Hash:** the entries do not enter the target hash. A change to them does
+  not change hash-based tags.
+* **`mode=max`:** also exports the layers of intermediate build stages.
+* **Driver:** to export a registry cache, use the `docker` driver with the
+  containerd image store. Or set the top-level `builder` key to a builder with
+  the `docker-container` driver.
 
 ### Tag Expressions (Functions)
 

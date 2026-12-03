@@ -530,6 +530,16 @@ def gen_hcl(settings: dict, primary_tags: dict[str,str], all_tags_map: dict[str,
 		for tag in all_tags_map[tname]:
 			out.append(f'\t "{image_ref(settings, tname, tag)}",')
 		out.append("  ]")
+
+		# An entry of only ${env("VAR","")} is empty if VAR is unset.
+		# Dropping it leaves the cache off.
+		for key in ("cache_from", "cache_to"):
+			entries = t.get(key) or []
+			if isinstance(entries, str):
+				entries = [entries]
+			entries = [e for e in entries if e]
+			if entries:
+				out.append(f'\t{key.replace("_", "-")} = {json.dumps(entries)}')
 		out.append("}")
 
 	if subset:
